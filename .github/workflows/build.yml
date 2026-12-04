@@ -274,5 +274,6 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "$TAG" dist/towncompute-deps-* dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" \
             --title "$TAG" \
             --notes "Pinned LUCID and llama.cpp builds for TownCompute installers. Each archive contains SOURCE.txt and LICENSES/."
