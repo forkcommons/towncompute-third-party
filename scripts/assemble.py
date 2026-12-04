@@ -3,13 +3,20 @@
 
 Usage:
     python -I scripts/assemble.py --pins pins.toml --system <system> --tag <tag>
-        --lucidd-dir <dir> --llama-archive <file> --licenses <dir> --out <archive>
+        --lucidd-dir <dir> --llama-archive <file> [--llama-archive <file> ...]
+        --licenses <dir> --out <archive>
 
 Steps:
-  1. verify the llama.cpp archive's SHA-256 against pins.toml (fail on mismatch);
+  1. verify each llama.cpp archive's SHA-256 against the pins.toml entry with
+     the same filename (fail on mismatch);
   2. extract it and find the folder holding llama-server;
-  3. stage lucidd, runtime/, LICENSES/ and SOURCE.txt;
+  3. stage lucidd, the runtime folder (`runtime/` by default, or the pin's
+     `runtime_dir`, e.g. `runtime-cpu/` and `runtime-vulkan/` on Linux),
+     LICENSES/ and SOURCE.txt;
   4. write a .zip (Windows) or .tar.gz archive with those entries at its root.
+
+Pass --llama-archive once per flavor. Linux x86_64 passes both the CPU and the
+Vulkan archive; Windows and macOS pass one.
 
 Everything stays inside a temporary directory next to --out. Stdlib only.
 """
@@ -55,10 +62,18 @@ def copy_tree(src: Path, dst: Path) -> None:
             shutil.copy2(item, target)
 
 
-def write_source(dst: Path, *, tag: str, system: str, pin: dict, lucid: dict,
-                 llama: dict) -> None:
+def write_source(dst: Path, *, tag: str, system: str, pins: list[dict],
+                 lucid: dict, llama: dict) -> None:
     built = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     run = os.environ.get("GITHUB_RUN_ID", "local")
+    runtimes = ""
+    for pin in pins:
+        runtimes += (
+            f"\n  runtime dir: {pin.get('runtime_dir', 'runtime')}"
+            f"\n  backend: {pin['backend']}"
+            f"\n  asset: {pin['filename']}"
+            f"\n  sha256: {pin['sha256']}\n"
+        )
     text = f"""TownCompute third-party build
 tag: {tag}
 system: {system}
@@ -73,10 +88,8 @@ LUCID (lucidd)
 llama.cpp runtime
   source: {llama['repo']}
   release: {llama['build']}
-  asset: {pin['filename']}
-  sha256: {pin['sha256']}
   license: {llama['license']} (full text: LICENSES/llama.cpp-MIT.txt)
-"""
+{runtimes}"""
     (dst / "SOURCE.txt").write_text(text, encoding="utf-8")
 
 
@@ -102,27 +115,40 @@ def main() -> int:
     parser.add_argument("--system", required=True)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--lucidd-dir", required=True)
-    parser.add_argument("--llama-archive", required=True)
+    parser.add_argument("--llama-archive", action="append", required=True)
     parser.add_argument("--licenses", required=True)
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
     with open(args.pins, "rb") as fh:
         pins = tomllib.load(fh)
-    pin = next((a for a in pins.get("asset", []) if a.get("system") == args.system), None)
-    if pin is None:
+    if not any(a.get("system") == args.system for a in pins.get("asset", [])):
         raise SystemExit(f"assemble: no [[asset]] for system {args.system}")
 
-    llama_archive = Path(args.llama_archive)
-    if not llama_archive.is_file():
-        raise SystemExit(f"assemble: missing {llama_archive}")
-    actual = sha256_file(llama_archive)
-    if actual != pin["sha256"]:
-        raise SystemExit(
-            f"assemble: sha256 mismatch for {llama_archive.name}: "
-            f"got {actual}, expected {pin['sha256']}"
-        )
-    print(f"ok: {llama_archive.name} sha256 {actual}")
+    assets_by_filename = {a["filename"]: a for a in pins.get("asset", [])}
+    archives: list[tuple[Path, dict]] = []
+    for raw in args.llama_archive:
+        archive = Path(raw)
+        if not archive.is_file():
+            raise SystemExit(f"assemble: missing {archive}")
+        asset = assets_by_filename.get(archive.name)
+        if asset is None:
+            raise SystemExit(
+                f"assemble: {archive.name} is not an [[asset]] in {args.pins}"
+            )
+        if asset.get("system") != args.system:
+            raise SystemExit(
+                f"assemble: {archive.name} belongs to system "
+                f"{asset.get('system')}, not {args.system}"
+            )
+        actual = sha256_file(archive)
+        if actual != asset["sha256"]:
+            raise SystemExit(
+                f"assemble: sha256 mismatch for {archive.name}: "
+                f"got {actual}, expected {asset['sha256']}"
+            )
+        print(f"ok: {archive.name} sha256 {actual}")
+        archives.append((archive, asset))
 
     lucidd_dir = Path(args.lucidd_dir)
     lucidd = next(
@@ -136,23 +162,32 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="tc-deps-", dir=out.parent) as tmp:
         tmpdir = Path(tmp)
-        extract_dir = tmpdir / "llama"
-        extract_dir.mkdir()
-        shutil.unpack_archive(str(llama_archive), str(extract_dir))
-        runtime_root = find_runtime_root(extract_dir)
-        print(f"ok: llama runtime root {runtime_root.relative_to(extract_dir)}")
-
         stage = tmpdir / "stage"
         stage.mkdir()
         shutil.copy2(lucidd, stage / lucidd.name)
-        copy_tree(runtime_root, stage / "runtime")
+        for archive, asset in archives:
+            extract_dir = tmpdir / f"llama-{asset['platform_id']}"
+            extract_dir.mkdir()
+            shutil.unpack_archive(str(archive), str(extract_dir))
+            runtime_root = find_runtime_root(extract_dir)
+            runtime_dir = asset.get("runtime_dir", "runtime")
+            print(
+                f"ok: {archive.name} runtime root "
+                f"{runtime_root.relative_to(extract_dir)} -> {runtime_dir}/"
+            )
+            copy_tree(runtime_root, stage / runtime_dir)
         copy_tree(Path(args.licenses), stage / "LICENSES")
-        write_source(stage, tag=args.tag, system=args.system, pin=pin,
+        write_source(stage, tag=args.tag, system=args.system,
+                     pins=[a for _, a in archives],
                      lucid=pins["lucid"], llama=pins["llama_cpp"])
         make_archive(out, stage)
 
-    with zipfile.ZipFile(out) if out.name.endswith(".zip") else tarfile.open(out) as arc:
-        names = arc.namelist()
+    if out.name.endswith(".zip"):
+        with zipfile.ZipFile(out) as arc:
+            names = arc.namelist()
+    else:
+        with tarfile.open(out) as arc:
+            names = arc.getnames()
     required = {"lucidd.exe" if args.system == "windows-x64" else "lucidd",
                 "SOURCE.txt", "LICENSES"}
     missing = required - {n.rstrip("/") for n in names}

@@ -21,10 +21,11 @@ repo = "https://github.com/ggml-org/llama.cpp"
 build = "b12651"
 license = "MIT"
 
-# One [[asset]] per system that gets a TownCompute installer. The installer
-# ships the flavor LUCID selects by default for that OS/architecture:
-# Windows has only a Vulkan build, Linux x86_64 falls back to CPU when no GPU
-# backend is detected, and Apple Silicon is Metal.
+# One [[asset]] per llama.cpp archive that goes into a TownCompute installer.
+# Windows ships Vulkan, Linux x86_64 ships the CPU and Vulkan archives (both in
+# one release archive), and Apple Silicon ships Metal. `runtime_dir` is the
+# folder the archive's llama.cpp files are copied to inside the release archive;
+# it defaults to `runtime` when omitted.
 [[asset]]
 system = "windows-x64"
 platform_id = "windows-x86_64-vulkan"
@@ -33,13 +34,26 @@ filename = "llama-b12651-bin-win-vulkan-x64.zip"
 sha256 = "e58fa9a137d8046c69334005ad6fb3e904ddc7e56f2a61ad1b844335826ef3f4"
 size_bytes = 38939211
 
+# Linux x86_64 ships BOTH flavors in one archive: runtime-cpu/ and
+# runtime-vulkan/. The TownCompute installer picks one on the host (Vulkan when
+# a Vulkan-capable GPU device is present, else CPU) and points LUCID at it.
 [[asset]]
 system = "linux-x64"
 platform_id = "linux-x86_64-cpu"
 backend = "cpu"
+runtime_dir = "runtime-cpu"
 filename = "llama-b12651-bin-ubuntu-x64.tar.gz"
 sha256 = "17b242259181d5b1b1f7719aba27929700a8b0dab39bfaef1b971a992b397b38"
 size_bytes = 23297838
+
+[[asset]]
+system = "linux-x64"
+platform_id = "linux-x86_64-vulkan"
+backend = "vulkan"
+runtime_dir = "runtime-vulkan"
+filename = "llama-b12651-bin-ubuntu-vulkan-x64.tar.gz"
+sha256 = "0bbcf2093f15c64c8a9bf54b809c9b2c812b982992dc2fbc9b36720c1d32cf13"
+size_bytes = 36976824
 
 [[asset]]
 system = "macos-arm64"
@@ -50,21 +64,14 @@ sha256 = "264fd872de61679c45ad57e1e21c2a2a54e29b35734ecf3d50f24166447ab8d2"
 size_bytes = 16644358
 
 # Flavors LUCID knows but no installer ships yet. They are listed so
-# check_pins.py notices when LUCID's table changes. The Linux box with an AMD
-# 780M can use linux-x86_64-vulkan; NVIDIA hosts can use linux-x86_64-cuda.
+# check_pins.py notices when LUCID's table changes. NVIDIA hosts with the CUDA
+# 12 runtime can use linux-x86_64-cuda.
 [[alternate]]
 platform_id = "linux-x86_64-cuda"
 backend = "cuda"
 filename = "llama-b12651-bin-ubuntu-cuda-12.8-x64.tar.gz"
 sha256 = "cb099350c6a025e67eefaa13f2b67b2dcce53e38a0da22476e070d166ef367ea"
 size_bytes = 220195495
-
-[[alternate]]
-platform_id = "linux-x86_64-vulkan"
-backend = "vulkan"
-filename = "llama-b12651-bin-ubuntu-vulkan-x64.tar.gz"
-sha256 = "0bbcf2093f15c64c8a9bf54b809c9b2c812b982992dc2fbc9b36720c1d32cf13"
-size_bytes = 36976824
 
 [[alternate]]
 platform_id = "linux-aarch64-cpu"

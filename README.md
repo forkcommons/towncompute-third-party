@@ -24,14 +24,21 @@ table in `crates/lucidd/src/runtime_manager.rs` at the pinned commit. Do not
 choose a different llama.cpp build: LUCID refuses an unpinned runtime and
 checks the binary hashes for split-model (`ggml-rpc-server`) work.
 
-| Archive system | llama.cpp asset | Backend |
+| Archive system | llama.cpp asset(s) | Backend |
 | --- | --- | --- |
 | `windows-x64` | `llama-b12651-bin-win-vulkan-x64.zip` | Vulkan (AMD, Intel, NVIDIA) |
-| `linux-x64` | `llama-b12651-bin-ubuntu-x64.tar.gz` | CPU (LUCID's default when no GPU backend is detected) |
+| `linux-x64` | `llama-b12651-bin-ubuntu-x64.tar.gz` + `llama-b12651-bin-ubuntu-vulkan-x64.tar.gz` | CPU and Vulkan, both shipped |
 | `macos-arm64` | `llama-b12651-bin-macos-arm64.tar.gz` | Metal |
 
+Linux ships both builds because a host's backend is only known at install
+time. The TownCompute installer picks Vulkan when a Vulkan-capable GPU device
+is present and CPU otherwise, and points LUCID at the chosen `llama-server`.
+One archive (rather than a separate `linux-x64-vulkan` archive) keeps the
+downloader, the SHA-256 check and `deploy/third-party.lock` at one entry per
+system; the two llama.cpp tarballs add about 60 MB compressed.
+
 `pins.toml` also lists the flavors LUCID knows but the installers do not ship
-yet: Linux CUDA, Linux Vulkan and Linux aarch64 CPU.
+yet: Linux CUDA and Linux aarch64 CPU.
 
 ## Archive layout
 
@@ -39,10 +46,15 @@ Each `towncompute-deps-<tag>-<system>.(zip|tar.gz)` contains:
 
 ```
 lucidd(.exe)        the LUCID daemon
-runtime/            llama-server and its shared libraries
+runtime/            llama-server and its shared libraries (Windows, macOS)
+runtime-cpu/        llama.cpp CPU build (Linux)
+runtime-vulkan/     llama.cpp Vulkan build (Linux)
 LICENSES/           AGPL-3.0-or-later.txt, llama.cpp-MIT.txt
 SOURCE.txt          exact source URLs, commits and checksums
 ```
+
+The folder each llama.cpp archive is copied to is the pin's `runtime_dir`;
+it defaults to `runtime` when omitted.
 
 ## Making a new release
 
@@ -57,7 +69,8 @@ SOURCE.txt          exact source URLs, commits and checksums
    `deps-b30b2d0-llama-b12651`) and push the tag.
 5. `.github/workflows/build.yml` builds `lucidd` on each runner, verifies the
    `rev-parse HEAD` equals the pinned commit, downloads the pinned llama.cpp
-   archive, verifies its SHA-256, assembles the three archives and publishes
+   archive(s) for the system (both on Linux), verifies each SHA-256, assembles
+   the three archives and publishes
    them with one `SHA256SUMS` as a GitHub Release.
 6. In TownCompute, update `deploy/third-party.lock` with the new tag, archive
    names and SHA-256 values from `SHA256SUMS`.
@@ -69,7 +82,7 @@ the release.
 ## Checks
 
 - `scripts/check_pins.py` — `pins.toml` equals LUCID's pinned llama.cpp table.
-- `scripts/assemble.py` — verifies the downloaded archive's SHA-256 before it
+- `scripts/assemble.py` — verifies each downloaded archive's SHA-256 before it
   builds a release archive.
 - The workflow fails on any checksum mismatch, checkout mismatch, or missing
   `lucidd`/`llama-server`.
