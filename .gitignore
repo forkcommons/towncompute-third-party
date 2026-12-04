@@ -1,0 +1,6 @@
+/downloads/
+/dist/
+/lucid/
+/build/
+__pycache__/
+*.pyc

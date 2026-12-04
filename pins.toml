@@ -1,0 +1,74 @@
+# pins.toml — the single source of truth for the third-party parts shipped by
+# every TownCompute installer.
+#
+# Change a pin only in a commit that updates this file, then tag the commit and
+# run .github/workflows/build.yml. The tag is `deps-<lucid commit>-llama-<build>`
+# and every archive name is derived from it.
+#
+# The llama.cpp entries below are copied verbatim from LUCID's table in
+# crates/lucidd/src/runtime_manager.rs at `lucid.commit`. Run
+# `python -I scripts/check_pins.py pins.toml <lucid>/crates/lucidd/src/runtime_manager.rs`
+# after any change; it fails if this file and LUCID's table differ.
+
+[lucid]
+repo = "https://github.com/scottconverse/phase.git"
+commit = "b30b2d0"
+upstream_base = "9dcd4fb"
+license = "AGPL-3.0-or-later"
+
+[llama_cpp]
+repo = "https://github.com/ggml-org/llama.cpp"
+build = "b12651"
+license = "MIT"
+
+# One [[asset]] per system that gets a TownCompute installer. The installer
+# ships the flavor LUCID selects by default for that OS/architecture:
+# Windows has only a Vulkan build, Linux x86_64 falls back to CPU when no GPU
+# backend is detected, and Apple Silicon is Metal.
+[[asset]]
+system = "windows-x64"
+platform_id = "windows-x86_64-vulkan"
+backend = "vulkan"
+filename = "llama-b12651-bin-win-vulkan-x64.zip"
+sha256 = "e58fa9a137d8046c69334005ad6fb3e904ddc7e56f2a61ad1b844335826ef3f4"
+size_bytes = 38939211
+
+[[asset]]
+system = "linux-x64"
+platform_id = "linux-x86_64-cpu"
+backend = "cpu"
+filename = "llama-b12651-bin-ubuntu-x64.tar.gz"
+sha256 = "17b242259181d5b1b1f7719aba27929700a8b0dab39bfaef1b971a992b397b38"
+size_bytes = 23297838
+
+[[asset]]
+system = "macos-arm64"
+platform_id = "macos-arm64-metal"
+backend = "metal"
+filename = "llama-b12651-bin-macos-arm64.tar.gz"
+sha256 = "264fd872de61679c45ad57e1e21c2a2a54e29b35734ecf3d50f24166447ab8d2"
+size_bytes = 16644358
+
+# Flavors LUCID knows but no installer ships yet. They are listed so
+# check_pins.py notices when LUCID's table changes. The Linux box with an AMD
+# 780M can use linux-x86_64-vulkan; NVIDIA hosts can use linux-x86_64-cuda.
+[[alternate]]
+platform_id = "linux-x86_64-cuda"
+backend = "cuda"
+filename = "llama-b12651-bin-ubuntu-cuda-12.8-x64.tar.gz"
+sha256 = "cb099350c6a025e67eefaa13f2b67b2dcce53e38a0da22476e070d166ef367ea"
+size_bytes = 220195495
+
+[[alternate]]
+platform_id = "linux-x86_64-vulkan"
+backend = "vulkan"
+filename = "llama-b12651-bin-ubuntu-vulkan-x64.tar.gz"
+sha256 = "0bbcf2093f15c64c8a9bf54b809c9b2c812b982992dc2fbc9b36720c1d32cf13"
+size_bytes = 36976824
+
+[[alternate]]
+platform_id = "linux-aarch64-cpu"
+backend = "cpu"
+filename = "llama-b12651-bin-ubuntu-arm64.tar.gz"
+sha256 = "b4a8d17e16a1b42f6a1395dc5cd6967ec0d98005eb3be85b7eb893b082306ed4"
+size_bytes = 18813487

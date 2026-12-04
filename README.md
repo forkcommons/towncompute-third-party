@@ -1,0 +1,81 @@
+# towncompute-third-party
+
+Pinned third-party parts shipped by the TownCompute installers (Windows, Linux,
+macOS): the LUCID inference daemon (`lucidd`) and the llama.cpp runtime LUCID
+expects.
+
+Every installer downloads the same release archive for its system and checks its
+SHA-256, so all three ship the same LUCID commit and the same llama.cpp build.
+The one source of truth is [`pins.toml`](pins.toml).
+
+## What is pinned
+
+| Part | Pin | License |
+| --- | --- | --- |
+| LUCID (`lucidd`) | [`scottconverse/phase`](https://github.com/scottconverse/phase) commit `b30b2d0` (upstream `9dcd4fb` plus the Fork Commons registry-catalog fixes) | AGPL-3.0-or-later |
+| llama.cpp runtime | [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp) release `b12651` | MIT |
+
+The exact source URLs and commits for each archive are in its `SOURCE.txt`;
+the license texts are in its `LICENSES/` folder. LUCID library crates are
+Apache-2.0; the `lucidd` binary is AGPL-3.0-or-later.
+
+The llama.cpp asset and SHA-256 for each system are copied from LUCID's own
+table in `crates/lucidd/src/runtime_manager.rs` at the pinned commit. Do not
+choose a different llama.cpp build: LUCID refuses an unpinned runtime and
+checks the binary hashes for split-model (`ggml-rpc-server`) work.
+
+| Archive system | llama.cpp asset | Backend |
+| --- | --- | --- |
+| `windows-x64` | `llama-b12651-bin-win-vulkan-x64.zip` | Vulkan (AMD, Intel, NVIDIA) |
+| `linux-x64` | `llama-b12651-bin-ubuntu-x64.tar.gz` | CPU (LUCID's default when no GPU backend is detected) |
+| `macos-arm64` | `llama-b12651-bin-macos-arm64.tar.gz` | Metal |
+
+`pins.toml` also lists the flavors LUCID knows but the installers do not ship
+yet: Linux CUDA, Linux Vulkan and Linux aarch64 CPU.
+
+## Archive layout
+
+Each `towncompute-deps-<tag>-<system>.(zip|tar.gz)` contains:
+
+```
+lucidd(.exe)        the LUCID daemon
+runtime/            llama-server and its shared libraries
+LICENSES/           AGPL-3.0-or-later.txt, llama.cpp-MIT.txt
+SOURCE.txt          exact source URLs, commits and checksums
+```
+
+## Making a new release
+
+1. Update `pins.toml`: the LUCID commit and, if llama.cpp changed, every asset
+   (name, backend, size, SHA-256) copied from LUCID's `runtime_manager.rs`.
+2. Add or update the license texts in `licenses/`.
+3. Check that `pins.toml` still matches LUCID's table:
+   ```sh
+   python -I scripts/check_pins.py pins.toml <lucid-checkout>/crates/lucidd/src/runtime_manager.rs
+   ```
+4. Commit, then tag `deps-<lucid commit>-llama-<build>` (for the current pins:
+   `deps-b30b2d0-llama-b12651`) and push the tag.
+5. `.github/workflows/build.yml` builds `lucidd` on each runner, verifies the
+   `rev-parse HEAD` equals the pinned commit, downloads the pinned llama.cpp
+   archive, verifies its SHA-256, assembles the three archives and publishes
+   them with one `SHA256SUMS` as a GitHub Release.
+6. In TownCompute, update `deploy/third-party.lock` with the new tag, archive
+   names and SHA-256 values from `SHA256SUMS`.
+
+The workflow also runs by hand (`workflow_dispatch`) with a tag input; a manual
+run builds the archives as artifacts but only a pushed `deps-*` tag publishes
+the release.
+
+## Checks
+
+- `scripts/check_pins.py` — `pins.toml` equals LUCID's pinned llama.cpp table.
+- `scripts/assemble.py` — verifies the downloaded archive's SHA-256 before it
+  builds a release archive.
+- The workflow fails on any checksum mismatch, checkout mismatch, or missing
+  `lucidd`/`llama-server`.
+
+## License
+
+The scripts and configuration in this repository are provided under
+AGPL-3.0-or-later. The archives it publishes contain third-party programs under
+their own licenses: LUCID under AGPL-3.0-or-later and llama.cpp under MIT.
