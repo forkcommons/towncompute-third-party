@@ -105,7 +105,7 @@ def main(argv: list[str]) -> int:
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         return 1
-    print(f"check-pins: all {len(stated)} llama.cpp entries match LUCID at b30b2d0")
+    print(f"check-pins: all {len(stated)} llama.cpp entries match LUCID at the given runtime_manager.rs")
     return 0
 
 
