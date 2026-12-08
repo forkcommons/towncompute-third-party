@@ -4,13 +4,21 @@
 Usage:
     python -I scripts/check_pins.py pins.toml <lucid>/crates/lucidd/src/runtime_manager.rs
 
-The Rust source is parsed textually: every `PinnedLlamaAsset { ... }` block and
-the `PINNED_LLAMA_CPP_TAG` constant. The script fails when:
+The Rust source is parsed textually: every top-level `PinnedLlamaAsset { ... }`
+block (matched with balanced braces), any nested `PinnedAuxArchive { ... }`
+companion block (`cudart`), and the `PINNED_LLAMA_CPP_TAG` constant. The script
+fails when:
 
   * pins.toml and LUCID name a different llama.cpp build;
   * a pins entry is missing from LUCID's table or differs in any field;
+  * a pins entry's cudart fields (cudart_filename, cudart_sha256,
+    cudart_size_bytes) differ from LUCID's nested aux block, or one side has a
+    cudart archive and the other does not;
   * LUCID's table has a platform that pins.toml does not list (asset or
     alternate), so a new LUCID build cannot slip by unnoticed.
+
+Main and companion hashes are parsed from separate slices of the block, so a
+cudart sha256/size can never be mistaken for the llama.cpp archive's.
 
 Prints one `ok:` line per checked item. Exit code 0 only when all checks pass.
 """
@@ -29,6 +37,45 @@ FIELD_RES = {
     "sha256": re.compile(r'sha256\s*:\s*"([0-9a-fA-F]{64})"'),
     "size_bytes": re.compile(r"size_bytes\s*:\s*([0-9][0-9_]*)"),
 }
+AUX_FIELD_RES = {
+    "filename": re.compile(r'filename\s*:\s*"([^"]+)"'),
+    "sha256": re.compile(r'sha256\s*:\s*"([0-9a-fA-F]{64})"'),
+    "size_bytes": re.compile(r"size_bytes\s*:\s*([0-9][0-9_]*)"),
+}
+CUDART_MARK = "cudart: Some(PinnedAuxArchive {"
+
+
+def iter_asset_bodies(text: str):
+    """Yield the body of each top-level `PinnedLlamaAsset { ... }` block."""
+    marker = "PinnedLlamaAsset {"
+    idx = 0
+    while True:
+        start = text.find(marker, idx)
+        if start < 0:
+            return
+        body_start = start + len(marker)
+        depth = 1
+        i = body_start
+        while i < len(text) and depth:
+            char = text[i]
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+            i += 1
+        yield text[body_start:i - 1]
+        idx = i
+
+
+def parse_fields(body: str, regexes: dict[str, re.Pattern]) -> dict[str, object] | None:
+    rec: dict[str, object] = {}
+    for key, regex in regexes.items():
+        match = regex.search(body)
+        if not match:
+            return None
+        value = match.group(1)
+        rec[key] = int(value.replace("_", "")) if key == "size_bytes" else value.lower()
+    return rec
 
 
 def parse_rust(path: str) -> tuple[str, dict[str, dict[str, object]]]:
@@ -39,17 +86,24 @@ def parse_rust(path: str) -> tuple[str, dict[str, dict[str, object]]]:
     tag = tag_match.group(1)
 
     assets: dict[str, dict[str, object]] = {}
-    for block in text.split("PinnedLlamaAsset {")[1:]:
-        body = block.split("}", 1)[0]
-        rec: dict[str, object] = {}
-        for key, regex in FIELD_RES.items():
-            match = regex.search(body)
-            if not match:
-                break
-            value = match.group(1)
-            rec[key] = int(value.replace("_", "")) if key == "size_bytes" else value.lower()
+    for body in iter_asset_bodies(text):
+        aux_at = body.find(CUDART_MARK)
+        main_body = body if aux_at < 0 else body[:aux_at]
+        rec = parse_fields(main_body, FIELD_RES)
+        if rec is None:
+            # The `pub struct PinnedLlamaAsset {` definition, not a table entry.
+            continue
+        if aux_at < 0:
+            rec["cudart"] = None
         else:
-            assets[str(rec["platform_id"])] = rec
+            aux_body = body[aux_at + len(CUDART_MARK):]
+            aux = parse_fields(aux_body, AUX_FIELD_RES)
+            if aux is None:
+                raise SystemExit(
+                    f"check-pins: incomplete cudart block for {rec['platform_id']} in {path}"
+                )
+            rec["cudart"] = aux
+        assets[str(rec["platform_id"])] = rec
     if not assets:
         raise SystemExit(f"check-pins: no PinnedLlamaAsset entries in {path}")
     return tag, assets
@@ -94,6 +148,30 @@ def main(argv: list[str]) -> int:
             ]
             if mismatched:
                 failures.extend(f"{label}: {m}" for m in mismatched)
+                continue
+
+            pin_aux = {
+                "filename": entry.get("cudart_filename"),
+                "sha256": entry.get("cudart_sha256"),
+                "size_bytes": entry.get("cudart_size_bytes"),
+            }
+            pin_has_aux = any(v is not None for v in pin_aux.values())
+            rust_aux = rust_rec.get("cudart")
+            if pin_has_aux and rust_aux is None:
+                failures.append(f"{label}: cudart block in pins.toml but not in LUCID")
+            elif rust_aux is not None and not pin_has_aux:
+                failures.append(f"{label}: cudart block in LUCID but not in pins.toml")
+            elif rust_aux is not None:
+                aux_mismatched = [
+                    f"cudart_{key}: pins.toml={pin_aux[key]!r} LUCID={rust_aux.get(key)!r}"
+                    for key in ("filename", "sha256", "size_bytes")
+                    if pin_aux[key] != rust_aux.get(key)
+                ]
+                if aux_mismatched:
+                    failures.extend(f"{label}: {m}" for m in aux_mismatched)
+                else:
+                    ok(f"{label}: filename, backend, sha256 and size match LUCID "
+                       f"(cudart included)")
             else:
                 ok(f"{label}: filename, backend, sha256 and size match LUCID")
 
