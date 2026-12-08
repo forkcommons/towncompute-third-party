@@ -4,19 +4,26 @@
 Usage:
     python -I scripts/assemble.py --pins pins.toml --system <system> --tag <tag>
         --lucidd-dir <dir> --llama-archive <file> [--llama-archive <file> ...]
+        [--cudart-archive <file> ...]
         --licenses <dir> --out <archive>
 
 Steps:
   1. verify each llama.cpp archive's SHA-256 against the pins.toml entry with
      the same filename (fail on mismatch);
-  2. extract it and find the folder holding llama-server;
-  3. stage lucidd, the runtime folder (`runtime/` by default, or the pin's
-     `runtime_dir`, e.g. `runtime-cpu/` and `runtime-vulkan/` on Linux),
+  2. verify each cudart companion archive's SHA-256 against its owning asset's
+     `cudart_sha256` (fail on mismatch or when it is not supplied);
+  3. extract each llama.cpp archive and find the folder holding llama-server,
+     then extract the owning asset's cudart archive into the SAME runtime_dir;
+  4. stage lucidd, the runtime folder (`runtime/` by default, or the pin's
+     `runtime_dir`, e.g. `runtime-cpu/`, `runtime-vulkan/` and `runtime-cuda/`),
      LICENSES/ and SOURCE.txt;
-  4. write a .zip (Windows) or .tar.gz archive with those entries at its root.
+  5. write a .zip (Windows) or .tar.gz archive with those entries at its root.
 
 Pass --llama-archive once per flavor. Linux x86_64 passes both the CPU and the
-Vulkan archive; Windows and macOS pass one.
+Vulkan archive; Windows passes both the Vulkan and CUDA archives. Pass
+--cudart-archive once for every supplied asset that pins a cudart companion
+(today only windows-x86_64-cuda); an asset that pins one is refused if its
+cudart archive is missing.
 
 Everything stays inside a temporary directory next to --out. Stdlib only.
 """
@@ -52,6 +59,14 @@ def find_runtime_root(extract_dir: Path) -> Path:
     raise SystemExit(f"assemble: no llama-server under {extract_dir}")
 
 
+def find_cudart_root(extract_dir: Path) -> Path:
+    """Return the directory that holds the CUDA runtime DLLs, else the root."""
+    for candidate in extract_dir.rglob("*"):
+        if candidate.is_file() and candidate.name.lower().startswith("cudart64_"):
+            return candidate.parent
+    return extract_dir
+
+
 def copy_tree(src: Path, dst: Path) -> None:
     dst.mkdir(parents=True, exist_ok=True)
     for item in src.iterdir():
@@ -74,6 +89,11 @@ def write_source(dst: Path, *, tag: str, system: str, pins: list[dict],
             f"\n  asset: {pin['filename']}"
             f"\n  sha256: {pin['sha256']}\n"
         )
+        if pin.get("cudart_filename"):
+            runtimes += (
+                f"  cudart asset: {pin['cudart_filename']}"
+                f"\n  cudart sha256: {pin['cudart_sha256']}\n"
+            )
     text = f"""TownCompute third-party build
 tag: {tag}
 system: {system}
@@ -116,6 +136,7 @@ def main() -> int:
     parser.add_argument("--tag", required=True)
     parser.add_argument("--lucidd-dir", required=True)
     parser.add_argument("--llama-archive", action="append", required=True)
+    parser.add_argument("--cudart-archive", action="append", default=[])
     parser.add_argument("--licenses", required=True)
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
@@ -150,6 +171,50 @@ def main() -> int:
         print(f"ok: {archive.name} sha256 {actual}")
         archives.append((archive, asset))
 
+    cudart_by_filename = {
+        a["cudart_filename"]: a
+        for a in pins.get("asset", [])
+        if a.get("cudart_filename")
+    }
+    cudarts: list[tuple[Path, dict]] = []
+    supplied_ids = {asset["platform_id"] for _, asset in archives}
+    cudart_owner_ids: set[str] = set()
+    for raw in args.cudart_archive:
+        archive = Path(raw)
+        if not archive.is_file():
+            raise SystemExit(f"assemble: missing {archive}")
+        owner = cudart_by_filename.get(archive.name)
+        if owner is None:
+            raise SystemExit(
+                f"assemble: {archive.name} is not a pinned cudart archive in {args.pins}"
+            )
+        if owner.get("system") != args.system:
+            raise SystemExit(
+                f"assemble: {archive.name} belongs to system "
+                f"{owner.get('system')}, not {args.system}"
+            )
+        if owner["platform_id"] not in supplied_ids:
+            raise SystemExit(
+                f"assemble: {archive.name} needs its llama.cpp archive "
+                f"{owner['filename']} in the same run"
+            )
+        actual = sha256_file(archive)
+        if actual != owner["cudart_sha256"]:
+            raise SystemExit(
+                f"assemble: sha256 mismatch for {archive.name}: "
+                f"got {actual}, expected {owner['cudart_sha256']}"
+            )
+        print(f"ok: {archive.name} sha256 {actual}")
+        cudarts.append((archive, owner))
+        cudart_owner_ids.add(owner["platform_id"])
+
+    for _, asset in archives:
+        if asset.get("cudart_filename") and asset["platform_id"] not in cudart_owner_ids:
+            raise SystemExit(
+                f"assemble: {asset['filename']} pins cudart archive "
+                f"{asset['cudart_filename']} but it was not supplied"
+            )
+
     lucidd_dir = Path(args.lucidd_dir)
     lucidd = next(
         (p for p in (lucidd_dir / "lucidd.exe", lucidd_dir / "lucidd") if p.is_file()),
@@ -176,6 +241,17 @@ def main() -> int:
                 f"{runtime_root.relative_to(extract_dir)} -> {runtime_dir}/"
             )
             copy_tree(runtime_root, stage / runtime_dir)
+        for archive, owner in cudarts:
+            extract_dir = tmpdir / f"cudart-{owner['platform_id']}"
+            extract_dir.mkdir()
+            shutil.unpack_archive(str(archive), str(extract_dir))
+            runtime_dir = owner.get("runtime_dir", "runtime")
+            cudart_root = find_cudart_root(extract_dir)
+            print(
+                f"ok: {archive.name} cudart root "
+                f"{cudart_root.relative_to(extract_dir) or Path('.')} -> {runtime_dir}/"
+            )
+            copy_tree(cudart_root, stage / runtime_dir)
         copy_tree(Path(args.licenses), stage / "LICENSES")
         write_source(stage, tag=args.tag, system=args.system,
                      pins=[a for _, a in archives],
