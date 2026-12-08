@@ -31,6 +31,11 @@ except ModuleNotFoundError:  # Python < 3.11
 
 
 def main(argv: list[str]) -> int:
+    # Write LF only on every platform: the workflow captures this output with
+    # bash command substitution on Windows, where a trailing CR would corrupt
+    # the value (e.g. "vulkan\r" matches no backend).
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(newline="\n")
     if len(argv) not in (4, 5):
         print(__doc__.strip(), file=sys.stderr)
         return 2
