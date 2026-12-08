@@ -12,8 +12,8 @@ The one source of truth is [`pins.toml`](pins.toml).
 
 | Part | Pin | License |
 | --- | --- | --- |
-| LUCID (`lucidd`) | [`scottconverse/phase`](https://github.com/scottconverse/phase) commit `b30b2d0` (upstream `9dcd4fb` plus the Fork Commons registry-catalog fixes) | AGPL-3.0-or-later |
-| llama.cpp runtime | [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp) release `b12651` | MIT |
+| LUCID (`lucidd`) | [`scottconverse/phase`](https://github.com/scottconverse/phase) commit `cfd5845` (upstream `9dcd4fb` plus the Fork Commons registry-catalog fixes) | AGPL-3.0-or-later |
+| llama.cpp runtime | [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp) release `b12994` | MIT |
 
 The exact source URLs and commits for each archive are in its `SOURCE.txt`;
 the license texts are in its `LICENSES/` folder. LUCID library crates are
@@ -26,9 +26,13 @@ checks the binary hashes for split-model (`ggml-rpc-server`) work.
 
 | Archive system | llama.cpp asset(s) | Backend |
 | --- | --- | --- |
-| `windows-x64` | `llama-b12651-bin-win-vulkan-x64.zip` | Vulkan (AMD, Intel, NVIDIA) |
-| `linux-x64` | `llama-b12651-bin-ubuntu-x64.tar.gz` + `llama-b12651-bin-ubuntu-vulkan-x64.tar.gz` | CPU and Vulkan, both shipped |
-| `macos-arm64` | `llama-b12651-bin-macos-arm64.tar.gz` | Metal |
+| `windows-x64` | `llama-b12994-bin-win-vulkan-x64.zip` + `llama-b12994-bin-win-cuda-13.5-x64.zip` (+ `cudart-llama-bin-win-cuda-13.5-x64.zip`) | Vulkan and CUDA, both shipped |
+| `linux-x64` | `llama-b12994-bin-ubuntu-x64.tar.gz` + `llama-b12994-bin-ubuntu-vulkan-x64.tar.gz` | CPU and Vulkan, both shipped |
+| `macos-arm64` | `llama-b12994-bin-macos-arm64.tar.gz` | Metal |
+
+On Windows the archive holds `runtime/` (the Vulkan build) and `runtime-cuda/`
+(the CUDA 13.5 build plus the `cudart` DLLs extracted beside it). The installer
+picks one: CUDA on an NVIDIA GPU with the CUDA runtime, Vulkan otherwise.
 
 Linux ships both builds because a host's backend is only known at install
 time. The TownCompute installer picks Vulkan when a Vulkan-capable GPU device
@@ -46,7 +50,8 @@ Each `towncompute-deps-<tag>-<system>.(zip|tar.gz)` contains:
 
 ```
 lucidd(.exe)        the LUCID daemon
-runtime/            llama-server and its shared libraries (Windows, macOS)
+runtime/            llama-server and its shared libraries (Windows Vulkan, macOS)
+runtime-cuda/       llama.cpp CUDA 13.5 build plus cudart DLLs (Windows)
 runtime-cpu/        llama.cpp CPU build (Linux)
 runtime-vulkan/     llama.cpp Vulkan build (Linux)
 LICENSES/           AGPL-3.0-or-later.txt, llama.cpp-MIT.txt
@@ -66,7 +71,7 @@ it defaults to `runtime` when omitted.
    python -I scripts/check_pins.py pins.toml <lucid-checkout>/crates/lucidd/src/runtime_manager.rs
    ```
 4. Commit, then tag `deps-<lucid commit>-llama-<build>` (for the current pins:
-   `deps-b30b2d0-llama-b12651`) and push the tag.
+   `deps-cfd5845-llama-b12994`) and push the tag.
 5. `.github/workflows/build.yml` builds `lucidd` on each runner, verifies the
    `rev-parse HEAD` equals the pinned commit, downloads the pinned llama.cpp
    archive(s) for the system (both on Linux), verifies each SHA-256, assembles
