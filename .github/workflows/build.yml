@@ -68,27 +68,44 @@ jobs:
       - name: Build lucidd
         run: cargo build --release -p lucidd --locked --manifest-path "$LUCID_SRC/Cargo.toml"
 
-      - name: Fetch the pinned llama.cpp archive
+      - name: Fetch the pinned llama.cpp archives (Vulkan and CUDA)
         run: |
           set -euo pipefail
           repo=$(python -I scripts/pin_field.py pins.toml "$SYSTEM" llama_repo)
           build=$(python -I scripts/pin_field.py pins.toml "$SYSTEM" llama_build)
-          asset=$(python -I scripts/pin_field.py pins.toml "$SYSTEM" filename)
           mkdir -p downloads
-          curl -fsSL --retry 3 -o "downloads/$asset" \
-            "$repo/releases/download/$build/$asset"
+          for backend in $(python -I scripts/pin_field.py pins.toml "$SYSTEM" backends); do
+            asset=$(python -I scripts/pin_field.py pins.toml "$SYSTEM" filename "$backend")
+            curl -fsSL --retry 3 -o "downloads/$asset" \
+              "$repo/releases/download/$build/$asset"
+            cudart=$(python -I scripts/pin_field.py pins.toml "$SYSTEM" cudart_filename "$backend" || true)
+            if [ -n "$cudart" ]; then
+              curl -fsSL --retry 3 -o "downloads/$cudart" \
+                "$repo/releases/download/$build/$cudart"
+            fi
+          done
 
       - name: Assemble the archive
         run: |
           set -euo pipefail
-          asset=$(python -I scripts/pin_field.py pins.toml "$SYSTEM" filename)
+          args=()
+          cudart_args=()
+          for backend in $(python -I scripts/pin_field.py pins.toml "$SYSTEM" backends); do
+            asset=$(python -I scripts/pin_field.py pins.toml "$SYSTEM" filename "$backend")
+            args+=(--llama-archive "downloads/$asset")
+            cudart=$(python -I scripts/pin_field.py pins.toml "$SYSTEM" cudart_filename "$backend" || true)
+            if [ -n "$cudart" ]; then
+              cudart_args+=(--cudart-archive "downloads/$cudart")
+            fi
+          done
           mkdir -p dist
           python -I scripts/assemble.py \
             --pins pins.toml \
             --system "$SYSTEM" \
             --tag "$TAG" \
             --lucidd-dir "$LUCID_SRC/target/release" \
-            --llama-archive "downloads/$asset" \
+            "${args[@]}" \
+            "${cudart_args[@]}" \
             --licenses licenses \
             --out "dist/towncompute-deps-$TAG-$SYSTEM.$ARCHIVE_EXT"
 
