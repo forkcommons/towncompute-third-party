@@ -1,0 +1,16 @@
+NVIDIA CUDA runtime files (Windows runtime-cuda/ only)
+
+The Windows archive's runtime-cuda/ folder holds these NVIDIA files, unmodified,
+from the llama.cpp release asset cudart-llama-bin-win-cuda-13.5-x64.zip:
+
+  cudart64_13.dll   (CUDA Runtime)
+  cublas64_13.dll   (CUDA BLAS Library)
+  cublasLt64_13.dll (CUDA BLAS Library)
+
+They are redistributable files listed in Attachment A of the NVIDIA CUDA Toolkit
+End User License Agreement (License Agreement for NVIDIA Software Development
+Kits, CUDA 13.5), and are shipped under that agreement:
+https://docs.nvidia.com/cuda/eula/index.html
+
+Copyright (c) NVIDIA Corporation. All rights reserved.
+These files are not covered by the AGPL or MIT licenses in this folder.
