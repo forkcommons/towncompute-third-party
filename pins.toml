@@ -19,7 +19,7 @@
 
 [lucid]
 repo = "https://github.com/scottconverse/phase.git"
-commit = "692d0dabe1bec01157dd40fdc41bd8758d42f6f8"
+commit = "737f004d9b6899eca76f6747a62661f333540231"
 upstream_base = "v0.3.1"
 license = "AGPL-3.0-or-later"
 
