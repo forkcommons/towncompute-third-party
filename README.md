@@ -12,7 +12,7 @@ The one source of truth is [`pins.toml`](pins.toml).
 
 | Part | Pin | License |
 | --- | --- | --- |
-| LUCID (`lucidd`) | [`scottconverse/phase`](https://github.com/scottconverse/phase) commit `737f004` (upstream `v0.3.1` plus the Fork Commons fixes) | AGPL-3.0-or-later |
+| LUCID (`lucidd`) | [`scottconverse/phase`](https://github.com/scottconverse/phase) commit `e81e313` (upstream `v0.3.1` plus the Fork Commons fixes) | AGPL-3.0-or-later |
 | llama.cpp runtime | [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp) release `b12994` | MIT |
 
 The exact source URLs and commits for each archive are in its `SOURCE.txt`;
@@ -71,7 +71,7 @@ it defaults to `runtime` when omitted.
    python -I scripts/check_pins.py pins.toml <lucid-checkout>/crates/lucidd/src/runtime_manager.rs
    ```
 4. Commit, then tag `deps-<lucid commit>-llama-<build>` (for the current pins:
-   `deps-737f004-llama-b12994`) and push the tag.
+   `deps-e81e313-llama-b12994`) and push the tag.
 5. `.github/workflows/build.yml` builds `lucidd` on each runner, verifies the
    `rev-parse HEAD` equals the pinned commit, downloads the pinned llama.cpp
    archive(s) for the system (both on Linux), verifies each SHA-256, assembles
