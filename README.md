@@ -71,7 +71,9 @@ it defaults to `runtime` when omitted.
    python -I scripts/check_pins.py pins.toml <lucid-checkout>/crates/lucidd/src/runtime_manager.rs
    ```
 4. Commit, then tag `deps-<lucid commit>-llama-<build>` (for the current pins:
-   `deps-76a2d48-llama-b12994`) and push the tag.
+   `deps-76a2d48-llama-b12994`) and push the tag. When the pins stay the same
+   and only the build changes, add `-2`, `-3` and so on: a published tag never
+   moves.
 5. `.github/workflows/build.yml` builds `lucidd` on each runner, verifies the
    `rev-parse HEAD` equals the pinned commit, downloads the pinned llama.cpp
    archive(s) for the system (both on Linux), verifies each SHA-256, assembles
@@ -89,6 +91,8 @@ the release.
 - `scripts/check_pins.py` — `pins.toml` equals LUCID's pinned llama.cpp table.
 - `scripts/assemble.py` — verifies each downloaded archive's SHA-256 before it
   builds a release archive.
+- The Linux job builds on Ubuntu 22.04 and fails when a program in the archive
+  needs a newer system library than Debian 12 has.
 - The workflow fails on any checksum mismatch, checkout mismatch, or missing
   `lucidd`/`llama-server`.
 

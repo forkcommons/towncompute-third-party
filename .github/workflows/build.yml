@@ -7,8 +7,9 @@ name: build pinned deps
 # docs-only change never starts it: the only push trigger is a tag.
 #
 # To make a new release, update pins.toml and scripts, commit, tag
-# `deps-<lucid commit>-llama-<build>`, and push the tag. Or run it by hand and
-# pass the tag; the release job only runs for a pushed tag.
+# `deps-<lucid commit>-llama-<build>`, and push the tag. When the pins stay the
+# same and only the build changes, add `-2`, `-3` and so on. Or run it by hand
+# and pass the tag; the release job only runs for a pushed tag.
 
 on:
   workflow_dispatch:
@@ -118,7 +119,9 @@ jobs:
 
   linux-x64:
     name: linux-x64
-    runs-on: ubuntu-24.04
+    # The oldest system library (glibc) wins: a program built on 24.04 does not
+    # start on Debian 12.
+    runs-on: ubuntu-22.04
     defaults:
       run:
         shell: bash
@@ -184,6 +187,21 @@ jobs:
             "${args[@]}" \
             --licenses licenses \
             --out "dist/towncompute-deps-$TAG-$SYSTEM.$ARCHIVE_EXT"
+
+      - name: Every program must start on Debian 12
+        run: |
+          set -euo pipefail
+          mkdir -p check
+          tar -xzf dist/towncompute-deps-*-linux-x64.tar.gz -C check
+          symbols=$(find check -type f -exec sh -c \
+            'head -c 4 "$1" | grep -q ELF && objdump -T "$1"' _ {} \; )
+          # The newest versions Debian 12 has: glibc 2.36 and gcc 12's libstdc++.
+          for limit in GLIBC_2.36 GLIBCXX_3.4.30 CXXABI_1.3.13; do
+            need=$(grep -oE "${limit%%_*}_[0-9.]+" <<<"$symbols" | sort -Vu | tail -n 1)
+            echo "needs $need, Debian 12 has $limit"
+            [ -n "$need" ]
+            [ "$(printf '%s\n%s\n' "$need" "$limit" | sort -V | tail -n 1)" = "$limit" ]
+          done
 
       - name: Upload the archive
         uses: actions/upload-artifact@v4
