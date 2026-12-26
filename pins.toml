@@ -20,12 +20,12 @@
 [lucid]
 repo = "https://github.com/scottconverse/phase.git"
 commit = "76a2d48718bd3cac78e053330a5e2f7dc06d990a"
-upstream_base = "v0.3.1"
+upstream_base = "v0.3.10"
 license = "AGPL-3.0-or-later"
 
 [llama_cpp]
 repo = "https://github.com/ggml-org/llama.cpp"
-build = "b12994"
+build = "b13526"
 license = "MIT"
 
 # One [[asset]] per llama.cpp archive that goes into a TownCompute installer.
@@ -38,9 +38,9 @@ system = "windows-x64"
 platform_id = "windows-x86_64-vulkan"
 backend = "vulkan"
 runtime_dir = "runtime"
-filename = "llama-b12994-bin-win-vulkan-x64.zip"
-sha256 = "6daa04a134478f33c2ea53fff10136ebcc20d372bbaab453f6ec7dc68e8b6361"
-size_bytes = 38597387
+filename = "llama-b13526-bin-win-vulkan-x64.zip"
+sha256 = "c33bd0cfc352f926aed876feee6648c48e95ca96c06e4bf4a2d8024ff1ceeb61"
+size_bytes = 31107162
 
 # NVIDIA only: the CUDA build ships without the CUDA runtime DLLs, so the
 # `cudart-*` companion archive supplies cudart64_13.dll, cublas64_13.dll and
@@ -51,9 +51,9 @@ system = "windows-x64"
 platform_id = "windows-x86_64-cuda"
 backend = "cuda"
 runtime_dir = "runtime-cuda"
-filename = "llama-b12994-bin-win-cuda-13.5-x64.zip"
-sha256 = "9c40cc70c46b83ffb57d64d73497cfa37fc70fee81601b99a80a1012787dd6dc"
-size_bytes = 234787569
+filename = "llama-b13526-bin-win-cuda-13.5-x64.zip"
+sha256 = "f17f1a78b7d9599442726ccdaccf19397043a444fafa2c4236dd0e8117fe6ea3"
+size_bytes = 240449213
 cudart_filename = "cudart-llama-bin-win-cuda-13.5-x64.zip"
 cudart_sha256 = "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba"
 cudart_size_bytes = 426314199
@@ -66,26 +66,26 @@ system = "linux-x64"
 platform_id = "linux-x86_64-cpu"
 backend = "cpu"
 runtime_dir = "runtime-cpu"
-filename = "llama-b12994-bin-ubuntu-x64.tar.gz"
-sha256 = "ea00e343f1c68645d38dd42198cecb8139bc48c4c37f4156205cb87ab468b9fb"
-size_bytes = 23777622
+filename = "llama-b13526-bin-ubuntu-x64.tar.gz"
+sha256 = "517848f4ca9a4cee721bbfda48c410cc899716a2832d7dfb4edb7f57fdddde96"
+size_bytes = 24795142
 
 [[asset]]
 system = "linux-x64"
 platform_id = "linux-x86_64-vulkan"
 backend = "vulkan"
 runtime_dir = "runtime-vulkan"
-filename = "llama-b12994-bin-ubuntu-vulkan-x64.tar.gz"
-sha256 = "147b0ea4283bd75a1bce2a09fba0d8668527765812426befdf0aca80efcc42c2"
-size_bytes = 36508723
+filename = "llama-b13526-bin-ubuntu-vulkan-x64.tar.gz"
+sha256 = "74df2d5a31d1a462fb4da7dc9cdfcccdd42b8ad3fe2ac6deddd9c77b6f32f3e8"
+size_bytes = 29456712
 
 [[asset]]
 system = "macos-arm64"
 platform_id = "macos-arm64-metal"
 backend = "metal"
-filename = "llama-b12994-bin-macos-arm64.tar.gz"
-sha256 = "a77377f3fca27822741380d15297ae9373f5ae3c931f8a7509c1b2439f36e046"
-size_bytes = 17067497
+filename = "llama-b13526-bin-macos-arm64.tar.gz"
+sha256 = "4e5908c1dcbea76e7465485be630e2799a56dab5015f1fbed447546a7f7c40d5"
+size_bytes = 17859127
 
 # Flavors LUCID knows but no installer ships yet. They are listed so
 # check_pins.py notices when LUCID's table changes. NVIDIA hosts with the CUDA
@@ -93,13 +93,13 @@ size_bytes = 17067497
 [[alternate]]
 platform_id = "linux-x86_64-cuda"
 backend = "cuda"
-filename = "llama-b12994-bin-ubuntu-cuda-12.8-x64.tar.gz"
-sha256 = "259aa6ab7e8afce61b9b3b12f1dd68e5805b317b573e7d50b82e538e15e7b6ba"
-size_bytes = 229773419
+filename = "llama-b13526-bin-ubuntu-cuda-12.8-x64.tar.gz"
+sha256 = "8ff69f5864540791a836dc41f3ed9104b7f04abd744da8d9aa19af9cd59e8a8f"
+size_bytes = 254453117
 
 [[alternate]]
 platform_id = "linux-aarch64-cpu"
 backend = "cpu"
-filename = "llama-b12994-bin-ubuntu-arm64.tar.gz"
-sha256 = "2bfec8c0e3c976110f189ff813252b9b38c1abe0a01b6855d54e54998fa2b168"
-size_bytes = 19310673
+filename = "llama-b13526-bin-ubuntu-arm64.tar.gz"
+sha256 = "1c2bbfd50c50816ebc8e88f0639c0c8e45bf71399c29a9ffbb97a41476ef0bbb"
+size_bytes = 20202897
