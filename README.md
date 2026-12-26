@@ -12,8 +12,8 @@ The one source of truth is [`pins.toml`](pins.toml).
 
 | Part | Pin | License |
 | --- | --- | --- |
-| LUCID (`lucidd`) | [`scottconverse/phase`](https://github.com/scottconverse/phase) commit `76a2d48` (upstream `v0.3.1` plus the Fork Commons fixes) | AGPL-3.0-or-later |
-| llama.cpp runtime | [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp) release `b12994` | MIT |
+| LUCID (`lucidd`) | [`scottconverse/phase`](https://github.com/scottconverse/phase) commit `c8d18cd` (upstream `v0.3.10` plus the Fork Commons fixes) | AGPL-3.0-or-later |
+| llama.cpp runtime | [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp) release `b13526` | MIT |
 
 The exact source URLs and commits for each archive are in its `SOURCE.txt`;
 the license texts are in its `LICENSES/` folder. LUCID library crates are
@@ -26,9 +26,9 @@ checks the binary hashes for split-model (`ggml-rpc-server`) work.
 
 | Archive system | llama.cpp asset(s) | Backend |
 | --- | --- | --- |
-| `windows-x64` | `llama-b12994-bin-win-vulkan-x64.zip` + `llama-b12994-bin-win-cuda-13.5-x64.zip` (+ `cudart-llama-bin-win-cuda-13.5-x64.zip`) | Vulkan and CUDA, both shipped |
-| `linux-x64` | `llama-b12994-bin-ubuntu-x64.tar.gz` + `llama-b12994-bin-ubuntu-vulkan-x64.tar.gz` | CPU and Vulkan, both shipped |
-| `macos-arm64` | `llama-b12994-bin-macos-arm64.tar.gz` | Metal |
+| `windows-x64` | `llama-b13526-bin-win-vulkan-x64.zip` + `llama-b13526-bin-win-cuda-13.5-x64.zip` (+ `cudart-llama-bin-win-cuda-13.5-x64.zip`) | Vulkan and CUDA, both shipped |
+| `linux-x64` | `llama-b13526-bin-ubuntu-x64.tar.gz` + `llama-b13526-bin-ubuntu-vulkan-x64.tar.gz` | CPU and Vulkan, both shipped |
+| `macos-arm64` | `llama-b13526-bin-macos-arm64.tar.gz` | Metal |
 
 On Windows the archive holds `runtime/` (the Vulkan build) and `runtime-cuda/`
 (the CUDA 13.5 build plus the `cudart` DLLs extracted beside it). The installer
@@ -71,7 +71,7 @@ it defaults to `runtime` when omitted.
    python -I scripts/check_pins.py pins.toml <lucid-checkout>/crates/lucidd/src/runtime_manager.rs
    ```
 4. Commit, then tag `deps-<lucid commit>-llama-<build>` (for the current pins:
-   `deps-76a2d48-llama-b12994`) and push the tag. When the pins stay the same
+   `deps-c8d18cd-llama-b13526`) and push the tag. When the pins stay the same
    and only the build changes, add `-2`, `-3` and so on: a published tag never
    moves.
 5. `.github/workflows/build.yml` builds `lucidd` on each runner, verifies the

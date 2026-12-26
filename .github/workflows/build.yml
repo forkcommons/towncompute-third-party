@@ -17,7 +17,7 @@ on:
       tag:
         description: release tag to build (the release is only published for a pushed tag)
         required: true
-        default: deps-a45561d-llama-b12994
+        default: deps-c8d18cd-llama-b13526
   push:
     tags:
       - 'deps-*'
